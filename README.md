@@ -1,8 +1,8 @@
-# 网盘批量转存助手（油猴脚本）
+# 油猴脚本集合
 
-适用于 Tampermonkey / Violentmonkey 等用户脚本管理器的批量转存工具，包含两个独立脚本，分别面向百度网盘与夸克网盘。
+适用于 Tampermonkey / Violentmonkey 等用户脚本管理器的用户脚本集合，包含百度网盘与夸克网盘的批量转存助手，以及外链自动跳转脚本。
 
-核心能力：当分享目录中的文件/文件夹数量超过网盘单次转存限制时，自动递归拆分并按批次转存，同时支持只选择分享中的某个子文件夹作为转存范围。
+网盘转存的核心能力：当分享目录中的文件/文件夹数量超过网盘单次转存限制时，自动递归拆分并按批次转存，同时支持只选择分享中的某个子文件夹作为转存范围。
 
 ## 脚本列表
 
@@ -10,14 +10,16 @@
 | --- | --- | --- | --- |
 | [baidu-transfer-helper-fixed.user.js](baidu-transfer-helper-fixed.user.js) | 百度网盘批量转存助手（跨浏览器版）`1.0.3` | `https://pan.baidu.com/*` | `globalThis.BaiduTransferCore` |
 | [quark-transfer-helper.user.js](quark-transfer-helper.user.js) | 夸克网盘批量转存助手（跨浏览器版）`1.0.0` | `https://pan.quark.cn/*` | `globalThis.QuarkTransferCore` |
+| [external-link-auto-redirect.user.js](external-link-auto-redirect.user.js) | 外链自动跳转 `0.3.0` | `link.csdn.net`、`link.juejin.cn`、`link.zhihu.com`、`jianshu.com`、`jump.bdimg.com`、`gitee.com`、`c.pc.qq.com`、`leetcode.cn`、`hd.nowcoder.com`、`linux.do` 等 | - |
 
-两个脚本均为单文件、零依赖，无构建步骤。
+三个脚本均为单文件、零依赖，无构建步骤。
 
 ## 安装
 
 1. 浏览器安装 Tampermonkey 或 Violentmonkey 扩展。
 2. 打开扩展管理面板，新建脚本，将对应 `.user.js` 文件内容完整粘贴后保存；或在扩展中直接导入本地文件。
 3. 打开对应网盘网站并登录。页面右侧会出现圆形「批存」悬浮按钮，点击展开操作面板。
+4. 外链自动跳转脚本安装后无需额外配置，访问支持的跳转站点或 linux.do 帖子页时自动生效。
 
 ## 使用说明
 
@@ -70,9 +72,17 @@ await quark.run("https://pan.quark.cn/s/xxxx", "提取码", { scope: null });
 
 `scope` 传入选中的目录对象即可只转存该文件夹。
 
+## 外链自动跳转
+
+- 传统中转页（CSDN、掘金、知乎、简书、贴吧、码云、QQ、LeetCode、牛客等）：打开中转页后自动解析 `target` / `url` / `pfurl` 等参数（贴吧从页面元素读取），提示「正在跳转」并在 0.5 秒后跳转到目标地址。
+- linux.do：帖子内的外链由站点弹「打开外部链接」确认框。脚本在 `document-start` 阶段以捕获模式接管站外 `http(s)` 链接的 `pointerdown` / `mousedown` / `pointerup` / `mouseup` / `click` 事件，直接在新标签页打开目标地址；同时兼容 `/clicks/track?url=...` 形式的中转链接与中转页。
+- 兜底处理：若站点仍然弹出了外链确认框，脚本会监听 DOM 变化并自动点击其中的「继续」按钮。
+- linux.do 上仅接管站外链接：站内链接、`linux.do` / `ldstatic.com` 域名、图片灯箱（`.lightbox`）、下载链接以及 `mailto:` 等非 `http(s)` 协议均保持站点默认行为。
+
 ## 注意事项
 
 - 脚本仅在前台顶层页面生效（iframe 内不会重复注入）。
 - 依赖两个网盘的网页端接口与当前登录状态，网站改版、接口变更或风控策略调整都可能导致脚本失效。
 - 高频转存可能触发限流或账号限制，脚本已内置重试与退避，但请合理控制使用频率，并遵守对应平台的服务条款。
 - 脚本在本地浏览器运行，不会将分享链接、Cookie 等信息发送到第三方服务器。
+- 外链自动跳转脚本依赖各站点现有的中转页/确认框结构，站点改版后可能需要同步调整选择器。
