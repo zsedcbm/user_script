@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | [baidu-transfer-helper-fixed.user.js](baidu-transfer-helper-fixed.user.js) | 百度网盘批量转存助手（跨浏览器版）`1.0.3` | `https://pan.baidu.com/*` | `globalThis.BaiduTransferCore` |
 | [quark-transfer-helper.user.js](quark-transfer-helper.user.js) | 夸克网盘批量转存助手（跨浏览器版）`1.0.0` | `https://pan.quark.cn/*` | `globalThis.QuarkTransferCore` |
-| [external-link-auto-redirect.user.js](external-link-auto-redirect.user.js) | 外链自动跳转 `0.3.0` | `link.csdn.net`、`link.juejin.cn`、`link.zhihu.com`、`jianshu.com`、`jump.bdimg.com`、`gitee.com`、`c.pc.qq.com`、`leetcode.cn`、`hd.nowcoder.com`、`linux.do` 等 | - |
+| [external-link-auto-redirect.user.js](external-link-auto-redirect.user.js) | 外链自动跳转 `0.5.0` | `link.csdn.net`、`link.juejin.cn`、`link.zhihu.com`、`jianshu.com`、`jump.bdimg.com`、`gitee.com`、`c.pc.qq.com`、`leetcode.cn`、`hd.nowcoder.com`、`docs.qq.com`、`kdocs.cn`、`linux.do` 等 | - |
 
 三个脚本均为单文件、零依赖，无构建步骤。
 
@@ -75,6 +75,7 @@ await quark.run("https://pan.quark.cn/s/xxxx", "提取码", { scope: null });
 ## 外链自动跳转
 
 - 传统中转页（CSDN、掘金、知乎、简书、贴吧、码云、QQ、LeetCode、牛客等）：打开中转页后自动解析 `target` / `url` / `pfurl` 等参数（贴吧从页面元素读取），提示「正在跳转」并在 0.5 秒后跳转到目标地址。
+- 腾讯文档 / 金山文档：点击表格（如腾讯文档「个人成长站」、金山文档 `kdocs.cn/l/...`）内的链接时，站点会先打开中转页（腾讯文档 `docs.qq.com/scenario/link.html?url=<encoded>`、金山文档 `www.kdocs.cn/office/link?target=<encoded>`）。脚本在 `document-start` 阶段接管 `window.open` 与链接点击，解包后直接打开目标页，不经过中转页；若仍落到中转页则立即 `location.replace` 到目标地址（无提示、无延时）。
 - linux.do：帖子内的外链由站点弹「打开外部链接」确认框。脚本在 `document-start` 阶段以捕获模式接管站外 `http(s)` 链接的 `pointerdown` / `mousedown` / `pointerup` / `mouseup` / `click` 事件，直接在新标签页打开目标地址；同时兼容 `/clicks/track?url=...` 形式的中转链接与中转页。
 - 兜底处理：若站点仍然弹出了外链确认框，脚本会监听 DOM 变化并自动点击其中的「继续」按钮。
 - linux.do 上仅接管站外链接：站内链接、`linux.do` / `ldstatic.com` 域名、图片灯箱（`.lightbox`）、下载链接以及 `mailto:` 等非 `http(s)` 协议均保持站点默认行为。

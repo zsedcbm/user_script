@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         外链自动跳转
 // @namespace    http://tampermonkey.net/
-// @version      0.3.0
-// @description  自动跳转链接，自动完成CSDN、掘金、简书、知乎、贴吧、码云、QQ、LeetCode、linux.do等网站的外链跳转/询问界面的跳转
+// @version      0.5.0
+// @description  自动跳转链接，自动完成CSDN、掘金、简书、知乎、贴吧、码云、QQ、LeetCode、腾讯文档、金山文档、linux.do等网站的外链跳转/询问界面的跳转
 // @author       myaijarvis
 // @icon         https://greasyfork.org/packs/media/images/blacklogo16-5421a97c75656cecbe2befcec0778a96.png
 
@@ -16,6 +16,9 @@
 // @match        *://leetcode-cn.com/link/?target=*
 // @match        *://leetcode.cn/link/?target=*
 // @match        *://hd.nowcoder.com/link.html?target=*
+// @match        https://docs.qq.com/*
+// @match        *://www.kdocs.cn/*
+// @match        *://kdocs.cn/*
 // @match        https://linux.do/*
 
 // @run-at       document-start
@@ -110,6 +113,80 @@
         setTimeout(() => {
             window.location.href = target_url;
         }, 500);
+    }
+
+    // 腾讯文档 / 金山文档：点击表格、文档中的外链时，站点会先跳到中转确认页：
+    //   腾讯文档 https://docs.qq.com/scenario/link.html?url=<encoded>
+    //   金山文档 https://www.kdocs.cn/office/link?target=<encoded>
+    // 在站点脚本运行前（document-start）接管 window.open 与链接点击，解包后直接打开目标页，不经过中转页。
+    const LINK_WRAPPERS = [
+        { hosts: ['docs.qq.com'], path: /^\/scenario\/link\.html$/, params: ['url'] },
+        { hosts: ['kdocs.cn'], path: /^\/office\/link\/?$/, params: ['target', 'url'] }
+    ];
+
+    function findWrapperRule(hostname) {
+        return LINK_WRAPPERS.find(rule => isHostIn(hostname, rule.hosts)) || null;
+    }
+
+    // 若 rawHref 为指定站点的中转页地址，返回其包裹的目标地址，否则返回空串
+    function unwrapTargetUrl(rawHref) {
+        if (!rawHref) return '';
+        let parsed;
+        try {
+            parsed = new URL(rawHref, location.href);
+        } catch (err) {
+            return '';
+        }
+        const rule = findWrapperRule(parsed.hostname);
+        if (!rule || !rule.path.test(parsed.pathname)) return '';
+        for (const param of rule.params) {
+            const raw = parsed.searchParams.get(param);
+            if (!raw) continue;
+            const target = safeDecode(raw);
+            if (/^https?:\/\//i.test(target)) return target;
+        }
+        return '';
+    }
+
+    if (findWrapperRule(location.hostname)) {
+        const nativeOpen = window.open;
+
+        window.open = function(url) {
+            const target = unwrapTargetUrl(url == null ? '' : String(url));
+            if (target) return nativeOpen.call(window, target, '_blank', 'noopener,noreferrer');
+            return nativeOpen.apply(window, arguments);
+        };
+
+        function openDirect(e) {
+            let el = e.target;
+            if (el && el.nodeType !== 1) el = el.parentElement;
+            const a = el && el.closest ? el.closest('a[href]') : null;
+            if (!a) return;
+            const target = unwrapTargetUrl(a.getAttribute('href'));
+            if (!target) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            nativeOpen.call(window, target, '_blank', 'noopener,noreferrer');
+        }
+
+        window.addEventListener('click', function(e) {
+            if (e.button !== 0) return;
+            openDirect(e);
+        }, true);
+
+        window.addEventListener('auxclick', function(e) {
+            if (e.button !== 1) return;
+            openDirect(e);
+        }, true);
+
+        // 兜底：若当前页就是中转页，立即替换为目标地址（不显示提示、不延时）
+        const selfTarget = unwrapTargetUrl(location.href);
+        if (selfTarget) {
+            window.location.replace(selfTarget);
+            return;
+        }
+        return;
     }
 
     // linux.do：外链点击时由站点弹出“打开外部链接”确认框，不会跳到中转页。
